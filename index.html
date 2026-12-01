@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zeiterfassung</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zeiterfassung">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1565c0">
+<link rel="apple-touch-icon" id="icon">
+<style>
+:root{--blau:#1565c0;--gruen:#2e7d32;--grau:#f2f4f7;--rand:#d0d5dd;--text:#1d2939;--leise:#667085}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--grau);color:var(--text);
+ padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 24px);max-width:640px;margin:0 auto}
+h1{font-size:1.5rem;margin:4px 0 12px;color:var(--blau)}
+h2{font-size:1.05rem;margin:0 0 8px}
+.karte{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+label{display:block;font-size:.8rem;color:var(--leise);margin:10px 0 3px}
+input{width:100%;font-size:16px;padding:10px;border:1px solid var(--rand);border-radius:10px;background:#fff;color:var(--text);-webkit-appearance:none;min-height:44px}
+.zeile{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stempel{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.stempel>div{background:var(--grau);border-radius:12px;padding:8px}
+.stempel button{width:100%;padding:16px 6px;font-size:1rem;font-weight:600;border:0;border-radius:10px;color:#fff;margin-bottom:6px}
+.stempel input{text-align:center;padding:6px}
+.reise{background:var(--blau)}.arbeit{background:var(--gruen)}
+.stempel button.ende{filter:brightness(.78)}
+button{cursor:pointer;font-family:inherit}
+button:active{opacity:.75}
+button.haupt{width:100%;padding:15px;font-size:1.05rem;font-weight:600;border:0;border-radius:12px;background:var(--blau);color:#fff;margin-top:14px}
+button.neben{padding:10px 12px;font-size:.95rem;border:1px solid var(--rand);border-radius:10px;background:#fff;color:var(--text)}
+.knoepfe{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.feierabend{display:none;border:2px solid var(--gruen);background:#e8f5e9;border-radius:14px;padding:14px;margin-bottom:12px;line-height:1.5}
+.feierabend.warn{background:#fff3e0;border-color:#e65100}
+.feierabend.vorbei{background:#ffebee;border-color:#c62828}
+.feierabend.fertig{background:#fff;border-color:var(--rand)}
+.gross{font-size:1.7rem;font-weight:700}
+.hinweis{font-weight:700;margin-top:6px}
+.klein{font-size:.82rem;color:var(--leise)}
+.woche{font-size:.95rem;margin-bottom:6px}
+.balken{height:8px;background:var(--grau);border-radius:4px;overflow:hidden;margin-bottom:4px}
+.balken div{height:100%;background:var(--gruen)}
+.monat{background:var(--grau);border-radius:10px;padding:8px 10px;margin:14px 0 4px;font-weight:600;font-size:.9rem}
+.monat span{display:block;font-weight:400;font-size:.8rem;color:var(--leise)}
+.eintrag{border-bottom:1px solid #eaecf0;padding:8px 2px;display:flex;gap:8px}
+.eintrag>div{flex:1}
+.loeschen{border:0;background:none;color:#c62828;font-size:1.2rem;padding:0 6px;align-self:flex-start}
+details summary{font-weight:600;cursor:pointer;font-size:1.05rem}
+</style>
+</head>
+<body>
+<h1>⏱ Zeiterfassung</h1>
+
+<div id="feierabend" class="feierabend"></div>
+
+<div class="karte">
+ <h2>Erfassen</h2>
+ <label for="datum">Datum</label>
+ <input type="date" id="datum">
+ <div class="stempel">
+  <div><button class="reise" data-feld="rs">🚗 Reisebeginn</button><input type="time" id="rs" aria-label="Reisebeginn"></div>
+  <div><button class="reise ende" data-feld="re">🏁 Reiseende</button><input type="time" id="re" aria-label="Reiseende"></div>
+  <div><button class="arbeit" data-feld="as">▶️ Kommen</button><input type="time" id="as" aria-label="Kommen"></div>
+  <div><button class="arbeit ende" data-feld="ae">⏹ Gehen</button><input type="time" id="ae" aria-label="Gehen"></div>
+ </div>
+ <div class="zeile">
+  <div><label for="von">Abfahrtsort</label><input id="von" placeholder="z. B. Altmannstein"></div>
+  <div><label for="nach">Zielort</label><input id="nach" placeholder="z. B. München"></div>
+ </div>
+ <div class="zeile">
+  <div><label for="km">Kilometer</label><input id="km" type="number" inputmode="decimal" min="0" step="0.1"></div>
+  <div><label for="grund">Grund der Reise</label><input id="grund" placeholder="z. B. Kundentermin"></div>
+ </div>
+ <button class="haupt" id="speichern">Eintrag speichern</button>
+ <div class="knoepfe"><button class="neben" id="leeren">Felder leeren</button></div>
+</div>
+
+<div class="karte">
+ <h2>Übersicht</h2>
+ <div id="woche"></div>
+ <div id="liste"></div>
+ <div class="knoepfe">
+  <button class="neben" id="csv">📄 Als CSV exportieren</button>
+  <button class="neben" id="backup">💾 Sicherung speichern</button>
+  <button class="neben" id="restoreBtn">📂 Sicherung laden</button>
+  <input type="file" id="restore" accept=".json,application/json" style="display:none">
+ </div>
+</div>
+
+<div class="karte">
+ <details id="einstBox">
+  <summary>⚙️ Einstellungen</summary>
+  <div class="zeile">
+   <div><label for="wochenStd">Wochenarbeitszeit (Stunden)</label><input id="wochenStd" type="number" inputmode="decimal" min="0" step="0.25"></div>
+   <div><label for="tage">Arbeitstage pro Woche</label><input id="tage" type="number" inputmode="numeric" min="1" max="7" step="1"></div>
+  </div>
+  <p class="klein">Pausen werden nach Arbeitszeitgesetz eingerechnet: 30 min ab mehr als 6 Stunden, 45 min ab mehr als 9 Stunden.
+  Reisezeit zählt als Arbeitszeit. Gezählt wird vom ersten Beginn bis zum letzten Ende des Tages.
+  Hinweis bei 9 Stunden, Warnung bei 10 Stunden (Höchstarbeitszeit, ohne Pausen).</p>
+  <p class="klein">Alle Daten bleiben nur auf diesem Gerät. Bitte ab und zu eine Sicherung speichern.</p>
+ </details>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const K_DATEN='zeiterfassung_daten', K_EINST='zeiterfassung_einst', K_ENTWURF='zeiterfassung_entwurf', K_WARN='zeiterfassung_warn';
+const ENTWURF_FELDER=['datum','rs','re','as','ae','von','nach','km','grund'];
+
+function lade(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function sichere(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+let daten=lade(K_DATEN,[]);
+let einst=lade(K_EINST,{wochenStd:40,tage:5});
+
+/* ---------- Hilfsfunktionen ---------- */
+const zwei=n=>String(n).padStart(2,'0');
+function heute(){const d=new Date();return d.getFullYear()+'-'+zwei(d.getMonth()+1)+'-'+zwei(d.getDate())}
+function jetzt(){const d=new Date();return zwei(d.getHours())+':'+zwei(d.getMinutes())}
+function zuMin(t){const [a,b]=t.split(':').map(Number);return a*60+b}
+function zuZeit(m){m=((Math.round(m)%1440)+1440)%1440;return zwei(Math.floor(m/60))+':'+zwei(m%60)}
+function hm(m){m=Math.max(0,Math.round(m));return Math.floor(m/60)+' h '+zwei(m%60)+' min'}
+function dauer(s,e){if(!s||!e)return 0;let m=zuMin(e)-zuMin(s);return m<0?m+1440:m}
+function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function datumDE(d){const t=new Date(d+'T12:00');return t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}
+function stundenDez(m){return (m/60).toFixed(2).replace('.',',')}
+
+/* Pause nach ArbZG: >6 h = 30 min, >9 h = 45 min */
+function pauseFuer(m){return m>540?45:m>360?30:0}
+/* Nettoarbeitszeit aus Anwesenheit (brutto) */
+function nettoAus(b){
+ if(b<=360)return b;
+ if(b<=390)return 360;
+ if(b<=570)return b-30;
+ if(b<=585)return 540;
+ return b-45;
+}
+function sollTag(){const w=parseFloat(einst.wochenStd)||0,t=parseInt(einst.tage)||5;return w*60/t}
+
+/* Erster Beginn bis letztes Ende über mehrere Einträge eines Tages.
+   Liegt die Reise innerhalb der Arbeitszeit, zählt so alles komplett. */
+function spanne(liste,bisJetzt){
+ const starts=[],enden=[];
+ liste.forEach(r=>{
+  ['rs','as'].forEach(k=>{if(r[k])starts.push(zuMin(r[k]))});
+  ['re','ae'].forEach(k=>{if(r[k])enden.push(zuMin(r[k]))});
+ });
+ if(!starts.length)return null;
+ const beginn=Math.min(...starts);
+ if(bisJetzt)enden.push(zuMin(jetzt()));
+ if(!enden.length)return {beginn,brutto:0};
+ let b=Math.max(...enden)-beginn;
+ if(b<0)b+=1440;
+ return {beginn,brutto:b};
+}
+function entwurfZeiten(){return {rs:$('rs').value,re:$('re').value,as:$('as').value,ae:$('ae').value}}
+function eintraegeVom(d){return daten.filter(e=>e.d===d)}
+function nettoTag(d){const sp=spanne(eintraegeVom(d),false);return sp?nettoAus(sp.brutto):0}
+
+/* ---------- Entwurf (bleibt beim Schließen erhalten) ---------- */
+function entwurfSpeichern(){const o={};ENTWURF_FELDER.forEach(f=>o[f]=$(f).value);sichere(K_ENTWURF,o)}
+function entwurfLaden(){
+ const o=lade(K_ENTWURF,{});
+ ENTWURF_FELDER.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});
+ if(!$('datum').value)$('datum').value=heute();
+}
+function felderLeeren(datumBehalten){
+ ENTWURF_FELDER.forEach(f=>{if(f!=='datum')$(f).value=''});
+ if(!datumBehalten)$('datum').value=heute();
+ entwurfSpeichern();
+}
+
+/* ---------- Stempel-Buttons ---------- */
+document.querySelectorAll('[data-feld]').forEach(btn=>{
+ btn.addEventListener('click',()=>{
+  const feld=$(btn.dataset.feld);
+  if(feld.value&&!confirm('Hier steht schon '+feld.value+' Uhr. Mit der aktuellen Uhrzeit überschreiben?'))return;
+  if(!$('datum').value)$('datum').value=heute();
+  feld.value=jetzt();
+  entwurfSpeichern();
+  aktualisieren();
+ });
+});
+ENTWURF_FELDER.forEach(f=>$(f).addEventListener('input',()=>{entwurfSpeichern();aktualisieren()}));
+
+/* ---------- Speichern ---------- */
+$('speichern').addEventListener('click',()=>{
+ const r={d:$('datum').value,rs:$('rs').value,re:$('re').value,as:$('as').value,ae:$('ae').value,
+  von:$('von').value.trim(),nach:$('nach').value.trim(),km:parseFloat(String($('km').value).replace(',','.'))||0,grund:$('grund').value.trim()};
+ if(!r.d){alert('Bitte ein Datum eintragen.');return}
+ const reise=r.rs||r.re, arbeit=r.as||r.ae;
+ if(!reise&&!arbeit){alert('Bitte mindestens Reise- oder Arbeitszeiten eintragen.');return}
+ if(reise&&!(r.rs&&r.re)){alert('Bitte Reisebeginn und Reiseende eintragen.');return}
+ if(arbeit&&!(r.as&&r.ae)){alert('Bitte Kommen und Gehen eintragen.');return}
+ if(reise&&!r.grund){alert('Bitte den Grund der Reise eintragen.');return}
+ r.reise=dauer(r.rs,r.re);
+ r.gesamt=spanne([r],false).brutto;
+ r.id=Date.now();
+ daten.push(r);
+ sichere(K_DATEN,daten);
+ felderLeeren(true);
+ aktualisieren();
+});
+$('leeren').addEventListener('click',()=>{if(confirm('Alle Felder leeren?')){felderLeeren(false);aktualisieren()}});
+
+function loeschen(id){
+ if(!confirm('Diesen Eintrag löschen?'))return;
+ daten=daten.filter(e=>e.id!==id);
+ sichere(K_DATEN,daten);
+ aktualisieren();
+}
+
+/* ---------- Feierabend-Anzeige mit 9-/10-Stunden-Hinweis ---------- */
+function feierabendZeigen(){
+ const box=$('feierabend');
+ const d=$('datum').value||heute();
+ const e=entwurfZeiten();
+ const offen=!!((e.rs&&!e.re)||(e.as&&!e.ae));
+ const live=offen&&d===heute();
+ const sp=spanne([...eintraegeVom(d),e],live);
+ if(!sp){box.style.display='none';return}
+ box.style.display='block';
+
+ const soll=sollTag(), p=pauseFuer(soll);
+ const ende=sp.beginn+soll+p;
+ const netto=nettoAus(sp.brutto);
+ const max10=sp.beginn+600+45;
+
+ if(!live){
+  const diff=netto-soll;
+  box.className='feierabend fertig';
+  box.innerHTML=`<b>${datumDE(d)}</b>: Beginn ${zuZeit(sp.beginn)} Uhr<br>
+   Gearbeitet: <b>${hm(netto)}</b> <span class="klein">(Anwesenheit ${hm(sp.brutto)}, abzüglich Pause)</span><br>
+   ${soll?(diff>=0?'Plus: '+hm(diff):'Minus: '+hm(-diff))+' gegenüber Soll':''}
+   ${netto>600?'<div class="hinweis">⛔ Höchstarbeitszeit von 10 Stunden überschritten</div>':''}`;
+  return;
+ }
+
+ const rest=ende-zuMin(jetzt());
+ let klasse='', hinweis='';
+ const warn=lade(K_WARN,{});
+ if(warn.d!==d){warn.d=d;warn.w9=false;warn.w10=false}
+ if(netto>=600){
+  klasse=' vorbei';hinweis='⛔ 10 Stunden erreicht – Höchstarbeitszeit!';
+  if(!warn.w10){warn.w10=true;warn.w9=true;sichere(K_WARN,warn);setTimeout(()=>alert('Achtung: 10 Stunden Arbeitszeit erreicht!'),50)}
+ }else if(netto>=540){
+  klasse=' warn';hinweis=`⚠️ 9 Stunden erreicht – spätestens ${zuZeit(max10)} Uhr Schluss`;
+  if(!warn.w9){warn.w9=true;sichere(K_WARN,warn);setTimeout(()=>alert('Hinweis: 9 Stunden Arbeitszeit erreicht.'),50)}
+ }else if(soll&&rest<=0)klasse=' vorbei';
+ sichere(K_WARN,warn);
+
+ box.className='feierabend'+klasse;
+ box.innerHTML=`Beginn ${zuZeit(sp.beginn)} Uhr · bisher <b>${hm(netto)}</b> gearbeitet<br>`+
+  (soll?`Soll heute: ${hm(soll)} + ${p} min Pause<br>
+   <span class="gross">Feierabend um ${zuZeit(ende)} Uhr</span><br>
+   ${rest>0?'noch '+hm(rest):'Soll erreicht – seit '+hm(-rest)+' drüber'}<br>`
+   :'<span class="klein">Wochenarbeitszeit in den Einstellungen eintragen, dann wird der Feierabend berechnet.</span><br>')+
+  `<span class="klein">Höchstens bis ${zuZeit(max10)} Uhr (10 h)</span>`+
+  (hinweis?`<div class="hinweis">${hinweis}</div>`:'');
+}
+
+/* ---------- Woche & Liste ---------- */
+function wocheZeigen(){
+ const t=new Date(heute()+'T12:00');
+ const mo=new Date(t);mo.setDate(t.getDate()-((t.getDay()+6)%7));
+ let summe=0;
+ for(let i=0;i<7;i++){
+  const x=new Date(mo);x.setDate(mo.getDate()+i);
+  const d=x.getFullYear()+'-'+zwei(x.getMonth()+1)+'-'+zwei(x.getDate());
+  summe+=nettoTag(d);
+ }
+ const soll=(parseFloat(einst.wochenStd)||0)*60;
+ const proz=soll?Math.min(100,summe/soll*100):0;
+ $('woche').innerHTML=`<div class="woche">Diese Woche: <b>${hm(summe)}</b>${soll?' von '+hm(soll):''}</div>
+  ${soll?`<div class="balken"><div style="width:${proz}%"></div></div>`:''}
+  <div class="klein">Gespeicherte Einträge, ohne den laufenden Tag.</div>`;
+}
+
+function listeZeigen(){
+ const sortiert=[...daten].sort((a,b)=>(b.d+(b.rs||b.as)).localeCompare(a.d+(a.rs||a.as)));
+ if(!sortiert.length){$('liste').innerHTML='<p class="klein">Noch keine Einträge.</p>';return}
+ const monate={};
+ sortiert.forEach(e=>{(monate[e.d.slice(0,7)]=monate[e.d.slice(0,7)]||[]).push(e)});
+ let html='';
+ Object.keys(monate).forEach(m=>{
+  const liste=monate[m];
+  const tage=[...new Set(liste.map(e=>e.d))];
+  const arbeit=tage.reduce((s,d)=>s+nettoTag(d),0);
+  const reise=liste.reduce((s,e)=>s+(e.reise||0),0);
+  const km=liste.reduce((s,e)=>s+(e.km||0),0);
+  const name=new Date(m+'-15T12:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  html+=`<div class="monat">${name}<span>Arbeitszeit ${hm(arbeit)} · Reisezeit ${hm(reise)} · ${km.toLocaleString('de-DE')} km</span></div>`;
+  liste.forEach(e=>{
+   html+=`<div class="eintrag"><div>
+    <b>${datumDE(e.d)}</b>${e.grund?' · '+esc(e.grund):''}
+    ${e.rs?`<div class="klein">🚗 ${e.rs}–${e.re} (${hm(e.reise)})${e.von||e.nach?' · '+esc(e.von)+' → '+esc(e.nach):''}${e.km?' · '+e.km.toLocaleString('de-DE')+' km':''}</div>`:''}
+    ${e.as?`<div class="klein">▶️ ${e.as}–${e.ae}</div>`:''}
+    <div class="klein">Gesamt ${hm(e.gesamt)}</div>
+   </div><button class="loeschen" aria-label="Löschen" onclick="loeschen(${e.id})">✕</button></div>`;
+  });
+ });
+ $('liste').innerHTML=html;
+}
+
+/* ---------- Export / Sicherung ---------- */
+async function dateiAusgeben(name,inhalt,typ){
+ const blob=new Blob([inhalt],{type:typ});
+ try{
+  const datei=new File([blob],name,{type:typ});
+  if(navigator.canShare&&navigator.canShare({files:[datei]})){await navigator.share({files:[datei],title:name});return}
+ }catch(e){if(e.name==='AbortError')return}
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+$('csv').addEventListener('click',()=>{
+ if(!daten.length){alert('Noch keine Einträge.');return}
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const kopf=['Datum','Abfahrtsort','Zielort','Kilometer','Grund','Reisebeginn','Reiseende','Reisezeit (h)','Kommen','Gehen','Gesamtzeit (h)'];
+ const zeilen=[...daten].sort((a,b)=>a.d.localeCompare(b.d)).map(e=>[
+  e.d.split('-').reverse().join('.'),e.von,e.nach,String(e.km||'').replace('.',','),e.grund,
+  e.rs,e.re,e.rs?stundenDez(e.reise):'',e.as,e.ae,stundenDez(e.gesamt)].map(q).join(';'));
+ dateiAusgeben('Zeiterfassung_'+heute()+'.csv','﻿'+kopf.join(';')+'\n'+zeilen.join('\n'),'text/csv');
+});
+$('backup').addEventListener('click',()=>{
+ dateiAusgeben('Zeiterfassung_Sicherung_'+heute()+'.json',JSON.stringify({daten,einst},null,1),'application/json');
+});
+$('restoreBtn').addEventListener('click',()=>$('restore').click());
+$('restore').addEventListener('change',ev=>{
+ const f=ev.target.files[0];if(!f)return;
+ const leser=new FileReader();
+ leser.onload=()=>{
+  try{
+   const o=JSON.parse(leser.result);
+   if(!Array.isArray(o.daten))throw 0;
+   if(!confirm(o.daten.length+' Einträge laden? Die aktuellen Einträge werden ersetzt.'))return;
+   daten=o.daten;if(o.einst)einst=o.einst;
+   sichere(K_DATEN,daten);sichere(K_EINST,einst);
+   einstellungenLaden();aktualisieren();
+  }catch(e){alert('Die Datei ist keine gültige Sicherung.')}
+ };
+ leser.readAsText(f);ev.target.value='';
+});
+
+/* ---------- Einstellungen ---------- */
+function einstellungenLaden(){$('wochenStd').value=einst.wochenStd;$('tage').value=einst.tage}
+['wochenStd','tage'].forEach(f=>$(f).addEventListener('input',()=>{
+ einst.wochenStd=parseFloat(String($('wochenStd').value).replace(',','.'))||0;
+ einst.tage=Math.min(7,Math.max(1,parseInt($('tage').value)||5));
+ sichere(K_EINST,einst);aktualisieren();
+}));
+
+/* ---------- App-Symbol für den Home-Bildschirm ---------- */
+(function(){
+ try{
+  const c=document.createElement('canvas');c.width=c.height=180;
+  const g=c.getContext('2d');
+  g.fillStyle='#1565c0';g.fillRect(0,0,180,180);
+  g.strokeStyle='#fff';g.lineWidth=12;g.lineCap='round';
+  g.beginPath();g.arc(90,90,55,0,Math.PI*2);g.stroke();
+  g.beginPath();g.moveTo(90,90);g.lineTo(90,55);g.moveTo(90,90);g.lineTo(115,105);g.stroke();
+  $('icon').href=c.toDataURL('image/png');
+ }catch(e){}
+})();
+
+/* ---------- Start ---------- */
+function aktualisieren(){feierabendZeigen();wocheZeigen();listeZeigen()}
+einstellungenLaden();
+entwurfLaden();
+aktualisieren();
+setInterval(feierabendZeigen,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)feierabendZeigen()});
+</script>
+</body>
+</html>
